@@ -22,7 +22,6 @@ import Layout from '../layouts/Layout.astro';
           method="POST"
           class="space-y-4"
         >
-          <input type="hidden" name="_next" value="http://localhost:4321/contact" />
           <input
             type="text"
             name="website"
@@ -118,7 +117,7 @@ import Layout from '../layouts/Layout.astro';
               </div>
               <div>
                 <span class="text-stone-400 block uppercase font-mono tracking-wider text-xs">Adresă Email</span>
-                <a href="mailto:bucuresti@cercetasii.ro" class="font-bold text-stone-100 hover:text-amber-400 transition-colors text-sm font-mono break-all">cl_badenpowell@yahoo.com</a>
+                <a href="mailto:cl_badenpowell@yahoo.com"class="font-bold text-stone-100 hover:text-amber-400 transition-colors text-sm font-mono break-all">cl_badenpowell@yahoo.com</a>
               </div>
             </div>
           </div>
@@ -306,21 +305,31 @@ import Layout from '../layouts/Layout.astro';
   const honeypot = document.getElementById('website');
   const submitBtn = form ? form.querySelector('button[type="submit"]') : null;
 
-  function setFormStatus(message, isError = false) {
+  // kind: false = info (amber), true = error (red), 'success' = sent (green)
+  function setFormStatus(message, kind = false) {
     if (!formStatus) return;
+
+    const isError = kind === true;
+    const isSuccess = kind === 'success';
+    const isInfo = !isError && !isSuccess;
 
     formStatus.textContent = message;
     formStatus.classList.toggle('hidden', !message);
-    formStatus.classList.toggle('border-amber-500/30', !isError);
-    formStatus.classList.toggle('bg-amber-500/10', !isError);
-    formStatus.classList.toggle('text-amber-200', !isError);
+    formStatus.classList.toggle('border-amber-500/30', isInfo);
+    formStatus.classList.toggle('bg-amber-500/10', isInfo);
+    formStatus.classList.toggle('text-amber-200', isInfo);
     formStatus.classList.toggle('border-red-500/30', isError);
     formStatus.classList.toggle('bg-red-500/10', isError);
     formStatus.classList.toggle('text-red-200', isError);
+    formStatus.classList.toggle('border-emerald-500/30', isSuccess);
+    formStatus.classList.toggle('bg-emerald-500/10', isSuccess);
+    formStatus.classList.toggle('text-emerald-200', isSuccess);
   }
 
   if (form && submitBtn) {
-    form.addEventListener('submit', (event) => {
+    const submitBtnLabel = submitBtn.textContent;
+
+    form.addEventListener('submit', async (event) => {
       event.preventDefault();
 
       const name = (form.querySelector('input[name="name"]') || {}).value || '';
@@ -368,7 +377,26 @@ import Layout from '../layouts/Layout.astro';
       submitBtn.disabled = true;
       submitBtn.textContent = 'Se trimite...';
       setFormStatus('Se trimite mesajul...', false);
-      form.submit();
+
+      // Send in the background so the visitor stays on this page (no redirect).
+      try {
+        const response = await fetch(form.action, {
+          method: 'POST',
+          body: new FormData(form),
+          headers: { Accept: 'application/json' },
+        });
+
+        if (!response.ok) throw new Error(`Formspree a răspuns cu ${response.status}`);
+
+        form.reset();
+        setFormStatus('Mesajul a fost trimis! Îți vom răspunde în curând.', 'success');
+      } catch (error) {
+        console.warn('Trimiterea formularului a eșuat:', error);
+        setFormStatus('Mesajul nu a putut fi trimis. Te rugăm să încerci din nou sau să ne scrii direct pe e-mail.', true);
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = submitBtnLabel;
+      }
     });
   }
 
